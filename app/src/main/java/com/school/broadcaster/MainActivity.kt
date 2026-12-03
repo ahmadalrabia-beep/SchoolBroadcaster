@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.os.Bundle
+import android.util.Size
 import android.view.Gravity
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
@@ -37,7 +38,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "استوديو البث المباشر — دار الحكمة (v1.0)"
+            text = "استوديو البث المباشر — دار الحكمة (v1.1)"
             textSize = 20f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setPadding(0, 0, 0, 22)
         }
@@ -63,7 +64,13 @@ class MainActivity : AppCompatActivity() {
         }
         val btnFlip = Button(this).apply {
             text = "🔄 كاميرا"; setBackgroundColor(Color.parseColor("#334155")); setTextColor(Color.WHITE)
-            setOnClickListener { useFrontCamera = !useFrontCamera; startCamera(false) }
+            setOnClickListener {
+                if (engine?.isStreaming == true) {
+                    Toast.makeText(this, "أوقف البث أولاً لتبديل الكاميرا", Toast.LENGTH_SHORT).show()
+                } else {
+                    useFrontCamera = !useFrontCamera; startCamera(false)
+                }
+            }
         }
         ipRow.addView(txtServer); ipRow.addView(btnScan); ipRow.addView(btnFlip)
 
@@ -87,10 +94,10 @@ class MainActivity : AppCompatActivity() {
                     startCamera(false)
                 } else {
                     val ip = txtServer.text.toString().trim()
+                    if (ip.isEmpty()) { lblStatus.text = "أدخل عنوان IP السيرفر أولاً"; return@setOnClickListener }
                     prefs.edit().putString("serverIp", ip).apply()
                     engine = StreamEngine("http://$ip") { st -> runOnUiThread { lblStatus.text = st } }
                     startCamera(true)
-                    engine?.start()
                     text = "⏹ إيقاف البث المباشر"; setBackgroundColor(Color.parseColor("#DC2626"))
                 }
             }
@@ -115,15 +122,25 @@ class MainActivity : AppCompatActivity() {
     private fun startCamera(withStream: Boolean) {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
-            val provider = providerFuture.get()
-            provider.unbindAll()
-            val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
-            val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
-            if (withStream && engine != null) {
-                val streamUseCase = Preview.Builder().build().also { it.setSurfaceProvider { req -> req.provideSurface(engine!!.createInputSurface(), ContextCompat.getMainExecutor(this)) {} } }
-                provider.bindToLifecycle(this, selector, preview, streamUseCase)
-            } else {
-                provider.bindToLifecycle(this, selector, preview)
+            try {
+                val provider = providerFuture.get()
+                provider.unbindAll()
+                val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
+                val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
+                if (withStream && engine != null) {
+                    val surface = engine!!.prepareSurface(640, 480)
+                    if (surface != null) {
+                        val streamUseCase = Preview.Builder().setTargetResolution(Size(640, 480)).build().also {
+                            it.setSurfaceProvider { req -> req.provideSurface(surface, ContextCompat.getMainExecutor(this)) {} }
+                        }
+                        provider.bindToLifecycle(this, selector, preview, streamUseCase)
+                        engine!!.start()
+                    }
+                } else {
+                    provider.bindToLifecycle(this, selector, preview)
+                }
+            } catch (e: Exception) {
+                lblStatus.text = "⚠ تعذر تشغيل الكاميرا: ${e.message}"
             }
         }, ContextCompat.getMainExecutor(this))
     }
