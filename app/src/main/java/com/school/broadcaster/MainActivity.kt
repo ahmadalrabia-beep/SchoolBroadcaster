@@ -66,7 +66,7 @@ class MainActivity : AppCompatActivity() {
             text = "🔄 كاميرا"; setBackgroundColor(Color.parseColor("#334155")); setTextColor(Color.WHITE)
             setOnClickListener {
                 if (engine?.isStreaming == true) {
-                    Toast.makeText(this, "أوقف البث أولاً لتبديل الكاميرا", Toast.LENGTH_SHORT).show()
+                    Toast.makeText(this@MainActivity, "أوقف البث أولاً لتبديل الكاميرا", Toast.LENGTH_SHORT).show()
                 } else {
                     useFrontCamera = !useFrontCamera; startCamera(false)
                 }
