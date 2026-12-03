@@ -18,22 +18,30 @@ class StreamEngine(private val serverUrl: String, private val onStatus: (String)
     private var audioRecord: AudioRecord? = null
     private var outStream: OutputStream? = null
     private var conn: HttpURLConnection? = null
+    private var inputSurface: Surface? = null
 
-    fun createInputSurface(width: Int = 1280, height: Int = 720): Surface {
-        val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
-            setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
-            setInteger(MediaFormat.KEY_BIT_RATE, 1800_000)
-            setInteger(MediaFormat.KEY_FRAME_RATE, 30)
-            setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+    fun prepareSurface(width: Int = 640, height: Int = 480): Surface? {
+        return try {
+            val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
+                setInteger(MediaFormat.KEY_COLOR_FORMAT, MediaCodecInfo.CodecCapabilities.COLOR_FormatSurface)
+                setInteger(MediaFormat.KEY_BIT_RATE, 1200_000)
+                setInteger(MediaFormat.KEY_FRAME_RATE, 24)
+                setInteger(MediaFormat.KEY_I_FRAME_INTERVAL, 1)
+            }
+            videoCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).apply {
+                configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+            }
+            inputSurface = videoCodec!!.createInputSurface()
+            inputSurface
+        } catch (e: Exception) {
+            onStatus("⚠ تعذر تهيئة مشفر الفيديو: ${e.message}")
+            null
         }
-        videoCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_VIDEO_AVC).apply {
-            configure(format, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-        }
-        return videoCodec!!.createInputSurface()
     }
 
     @SuppressLint("MissingPermission")
     fun start() {
+        if (videoCodec == null) return
         isStreaming = true
         thread {
             try {
@@ -53,8 +61,8 @@ class StreamEngine(private val serverUrl: String, private val onStatus: (String)
                 while (isStreaming) {
                     val idx = videoCodec?.dequeueOutputBuffer(bufInfo, 10000) ?: -1
                     if (idx >= 0) {
-                        val encoded = videoCodec!!.getOutputBuffer(idx)!!
-                        if (bufInfo.size > 0) {
+                        val encoded = videoCodec!!.getOutputBuffer(idx)
+                        if (encoded != null && bufInfo.size > 0) {
                             val data = ByteArray(bufInfo.size)
                             encoded.position(bufInfo.offset)
                             encoded.get(data)
@@ -66,8 +74,8 @@ class StreamEngine(private val serverUrl: String, private val onStatus: (String)
                         videoCodec?.releaseOutputBuffer(idx, false)
                     }
                 }
-            } catch (_: Exception) {
-                onStatus("⚠ تعذر الاتصال بالسيرفر — تأكد من IP السيرفر")
+            } catch (e: Exception) {
+                onStatus("⚠ توقف الاتصال بالسيرفر — تأكد من IP السيرفر")
             } finally {
                 stopInternal()
             }
@@ -76,46 +84,51 @@ class StreamEngine(private val serverUrl: String, private val onStatus: (String)
 
     @SuppressLint("MissingPermission")
     private fun startAudio() {
-        val sampleRate = 44100
-        val minBuf = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
-        audioRecord = AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf * 2)
-        val aFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, 1).apply {
-            setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
-            setInteger(MediaFormat.KEY_BIT_RATE, 64000)
-        }
-        audioCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
-            configure(aFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
-            start()
-        }
-        audioRecord?.startRecording()
+        try {
+            val sampleRate = 44100
+            val minBuf = AudioRecord.getMinBufferSize(sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
+            if (minBuf <= 0) return
+            audioRecord = AudioRecord(MediaRecorder.AudioSource.MIC, sampleRate, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT, minBuf * 2)
+            val aFormat = MediaFormat.createAudioFormat(MediaFormat.MIMETYPE_AUDIO_AAC, sampleRate, 1).apply {
+                setInteger(MediaFormat.KEY_AAC_PROFILE, MediaCodecInfo.CodecProfileLevel.AACObjectLC)
+                setInteger(MediaFormat.KEY_BIT_RATE, 64000)
+            }
+            audioCodec = MediaCodec.createEncoderByType(MediaFormat.MIMETYPE_AUDIO_AAC).apply {
+                configure(aFormat, null, null, MediaCodec.CONFIGURE_FLAG_ENCODE)
+                start()
+            }
+            audioRecord?.startRecording()
 
-        thread {
-            val pcmBuf = ByteArray(2048)
-            val info = MediaCodec.BufferInfo()
-            while (isStreaming) {
-                val read = audioRecord?.read(pcmBuf, 0, pcmBuf.size) ?: 0
-                if (read > 0) {
-                    val inIdx = audioCodec?.dequeueInputBuffer(5000) ?: -1
-                    if (inIdx >= 0) {
-                        val inBuf = audioCodec!!.getInputBuffer(inIdx)!!
-                        inBuf.clear(); inBuf.put(pcmBuf, 0, read)
-                        audioCodec?.queueInputBuffer(inIdx, 0, read, System.nanoTime() / 1000, 0)
-                    }
-                }
-                var outIdx = audioCodec?.dequeueOutputBuffer(info, 0) ?: -1
-                while (outIdx >= 0) {
-                    val outBuf = audioCodec!!.getOutputBuffer(outIdx)!!
-                    if (info.size > 0) {
-                        val adts = ByteArray(info.size + 7)
-                        addAdtsHeader(adts, adts.size)
-                        outBuf.position(info.offset); outBuf.get(adts, 7, info.size)
-                        synchronized(this) { outStream?.write(adts) }
-                    }
-                    audioCodec?.releaseOutputBuffer(outIdx, false)
-                    outIdx = audioCodec?.dequeueOutputBuffer(info, 0) ?: -1
+            thread {
+                val pcmBuf = ByteArray(2048)
+                val info = MediaCodec.BufferInfo()
+                while (isStreaming) {
+                    try {
+                        val read = audioRecord?.read(pcmBuf, 0, pcmBuf.size) ?: 0
+                        if (read > 0) {
+                            val inIdx = audioCodec?.dequeueInputBuffer(5000) ?: -1
+                            if (inIdx >= 0) {
+                                val inBuf = audioCodec!!.getInputBuffer(inIdx)!!
+                                inBuf.clear(); inBuf.put(pcmBuf, 0, read)
+                                audioCodec?.queueInputBuffer(inIdx, 0, read, System.nanoTime() / 1000, 0)
+                            }
+                        }
+                        var outIdx = audioCodec?.dequeueOutputBuffer(info, 0) ?: -1
+                        while (outIdx >= 0) {
+                            val outBuf = audioCodec!!.getOutputBuffer(outIdx)!!
+                            if (info.size > 0) {
+                                val adts = ByteArray(info.size + 7)
+                                addAdtsHeader(adts, adts.size)
+                                outBuf.position(info.offset); outBuf.get(adts, 7, info.size)
+                                synchronized(this) { outStream?.write(adts) }
+                            }
+                            audioCodec?.releaseOutputBuffer(outIdx, false)
+                            outIdx = audioCodec?.dequeueOutputBuffer(info, 0) ?: -1
+                        }
+                    } catch (_: Exception) { break }
                 }
             }
-        }
+        } catch (_: Exception) {}
     }
 
     private fun addAdtsHeader(packet: ByteArray, len: Int) {
@@ -133,6 +146,7 @@ class StreamEngine(private val serverUrl: String, private val onStatus: (String)
         try { audioRecord?.stop(); audioRecord?.release() } catch (_: Exception) {}
         try { audioCodec?.stop(); audioCodec?.release() } catch (_: Exception) {}
         try { videoCodec?.stop(); videoCodec?.release() } catch (_: Exception) {}
+        try { inputSurface?.release() } catch (_: Exception) {}
         try { outStream?.close(); conn?.disconnect() } catch (_: Exception) {}
     }
 
