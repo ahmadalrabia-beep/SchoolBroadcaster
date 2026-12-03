@@ -7,6 +7,7 @@ import android.graphics.Typeface
 import android.os.Bundle
 import android.util.Size
 import android.view.Gravity
+import android.view.WindowManager
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.camera.core.CameraSelector
@@ -27,9 +28,10 @@ class MainActivity : AppCompatActivity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
 
         val prefs = getSharedPreferences("Broadcaster", MODE_PRIVATE)
-        val savedIp = prefs.getString("serverIp", "10.5.50.149") ?: "10.5.50.149"
+        val savedIp = prefs.getString("serverIp", "") ?: ""
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -38,38 +40,26 @@ class MainActivity : AppCompatActivity() {
         }
 
         val title = TextView(this).apply {
-            text = "استوديو البث المباشر — دار الحكمة (v1.1)"
+            text = "استوديو البث المباشر — دار الحكمة (v2.0)"
             textSize = 20f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD
             gravity = Gravity.CENTER; setPadding(0, 0, 0, 22)
         }
 
         val ipRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         txtServer = EditText(this).apply {
-            setText(savedIp); hint = "IP السيرفر"; setTextColor(Color.WHITE)
+            setText(savedIp); hint = "جاري البحث عن السيرفر..."; setTextColor(Color.WHITE)
             setHintTextColor(Color.GRAY); setBackgroundColor(Color.parseColor("#1E293B"))
             setPadding(24, 18, 24, 18); layoutParams = LinearLayout.LayoutParams(0, -2, 1f)
         }
         val btnScan = Button(this).apply {
             text = "🔍 بحث"; setBackgroundColor(Color.parseColor("#0284C7")); setTextColor(Color.WHITE)
-            setOnClickListener {
-                lblStatus.text = "جاري البحث عن السيرفر في الشبكة..."
-                StreamEngine.findServerIP { ip ->
-                    runOnUiThread {
-                        txtServer.setText(ip)
-                        prefs.edit().putString("serverIp", ip).apply()
-                        lblStatus.text = "تم العثور على السيرفر: $ip"
-                    }
-                }
-            }
+            setOnClickListener { autoFindServer(prefs) }
         }
         val btnFlip = Button(this).apply {
-            text = "🔄 كاميرا"; setBackgroundColor(Color.parseColor("#334155")); setTextColor(Color.WHITE)
+            text = "🔄 قلب الكاميرا"; setBackgroundColor(Color.parseColor("#334155")); setTextColor(Color.WHITE)
             setOnClickListener {
-                if (engine?.isStreaming == true) {
-                    Toast.makeText(this@MainActivity, "أوقف البث أولاً لتبديل الكاميرا", Toast.LENGTH_SHORT).show()
-                } else {
-                    useFrontCamera = !useFrontCamera; startCamera(false)
-                }
+                useFrontCamera = !useFrontCamera
+                bindCamera(engine?.isStreaming == true)
             }
         }
         ipRow.addView(txtServer); ipRow.addView(btnScan); ipRow.addView(btnFlip)
@@ -79,7 +69,7 @@ class MainActivity : AppCompatActivity() {
         }
 
         lblStatus = TextView(this).apply {
-            text = "جاهز للبث المباشر (صوت وصورة)"; textSize = 15f; setTextColor(Color.parseColor("#38BDF8"))
+            text = "جاري البحث التلقائي عن سيرفر المدرسة..."; textSize = 15f; setTextColor(Color.parseColor("#38BDF8"))
             gravity = Gravity.CENTER; setPadding(0, 0, 0, 16)
         }
 
@@ -91,13 +81,14 @@ class MainActivity : AppCompatActivity() {
                     engine?.stop(); engine = null
                     text = "▶ بدء البث المباشر الآن"; setBackgroundColor(Color.parseColor("#16A34A"))
                     lblStatus.text = "تم إيقاف البث المباشر"
-                    startCamera(false)
+                    bindCamera(false)
                 } else {
                     val ip = txtServer.text.toString().trim()
-                    if (ip.isEmpty()) { lblStatus.text = "أدخل عنوان IP السيرفر أولاً"; return@setOnClickListener }
+                    if (ip.isEmpty()) { lblStatus.text = "يرجى انتظار اكتشاف السيرفر أو كتابة الـ IP"; return@setOnClickListener }
                     prefs.edit().putString("serverIp", ip).apply()
                     engine = StreamEngine("http://$ip") { st -> runOnUiThread { lblStatus.text = st } }
-                    startCamera(true)
+                    bindCamera(true)
+                    engine?.start()
                     text = "⏹ إيقاف البث المباشر"; setBackgroundColor(Color.parseColor("#DC2626"))
                 }
             }
@@ -106,20 +97,33 @@ class MainActivity : AppCompatActivity() {
         root.addView(title); root.addView(ipRow); root.addView(previewView); root.addView(lblStatus); root.addView(btnStream)
         setContentView(root)
 
+        autoFindServer(prefs)
+
         if (ContextCompat.checkSelfPermission(this, Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED ||
             ContextCompat.checkSelfPermission(this, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.CAMERA, Manifest.permission.RECORD_AUDIO), 10)
         } else {
-            startCamera(false)
+            bindCamera(false)
+        }
+    }
+
+    private fun autoFindServer(prefs: android.content.SharedPreferences) {
+        lblStatus.text = "🔍 جاري البحث التلقائي عن السيرفر..."
+        StreamEngine.findServerIP { ip ->
+            runOnUiThread {
+                txtServer.setText(ip)
+                prefs.edit().putString("serverIp", ip).apply()
+                lblStatus.text = "● تم اكتشاف السيرفر بنجاح: $ip"
+            }
         }
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        startCamera(false)
+        bindCamera(false)
     }
 
-    private fun startCamera(withStream: Boolean) {
+    private fun bindCamera(withStream: Boolean) {
         val providerFuture = ProcessCameraProvider.getInstance(this)
         providerFuture.addListener({
             try {
@@ -128,19 +132,18 @@ class MainActivity : AppCompatActivity() {
                 val preview = Preview.Builder().build().also { it.setSurfaceProvider(previewView.surfaceProvider) }
                 val selector = if (useFrontCamera) CameraSelector.DEFAULT_FRONT_CAMERA else CameraSelector.DEFAULT_BACK_CAMERA
                 if (withStream && engine != null) {
-                    val surface = engine!!.prepareSurface(640, 480)
+                    val surface = engine!!.getOrCreateSurface(1280, 720)
                     if (surface != null) {
-                        val streamUseCase = Preview.Builder().setTargetResolution(Size(640, 480)).build().also {
+                        val streamUseCase = Preview.Builder().setTargetResolution(Size(1280, 720)).build().also {
                             it.setSurfaceProvider { req -> req.provideSurface(surface, ContextCompat.getMainExecutor(this)) {} }
                         }
                         provider.bindToLifecycle(this, selector, preview, streamUseCase)
-                        engine!!.start()
                     }
                 } else {
                     provider.bindToLifecycle(this, selector, preview)
                 }
             } catch (e: Exception) {
-                lblStatus.text = "⚠ تعذر تشغيل الكاميرا: ${e.message}"
+                lblStatus.text = "⚠ خطأ في الكاميرا: ${e.message}"
             }
         }, ContextCompat.getMainExecutor(this))
     }
