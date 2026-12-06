@@ -41,8 +41,8 @@ object MobileLiveStudio {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL; setBackgroundColor(AdminUiHelper.DarkTeal); setPadding(28, 24, 28, 24)
         }
         top.addView(TextView(act).apply { text = "🎥 استوديو البث المباشر"; textSize = 18f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) })
-        val btnFlip = AdminUiHelper.makeBtn("🔄 قلب الكاميرا", AdminUiHelper.Emerald)
-        val btnClose = AdminUiHelper.makeBtn("✖ إغلاق", AdminUiHelper.RedAccent).apply { setOnClickListener { dlg.dismiss() } }
+        val btnFlip = AdminUiHelper.makeBtn(act, "🔄 قلب الكاميرا", AdminUiHelper.Emerald)
+        val btnClose = AdminUiHelper.makeBtn(act, "✖ إغلاق", AdminUiHelper.RedAccent).apply { setOnClickListener { dlg.dismiss() } }
         top.addView(btnFlip); top.addView(View(act).apply { layoutParams = LinearLayout.LayoutParams(16, 1) }); top.addView(btnClose)
         root.addView(top)
 
@@ -52,7 +52,7 @@ object MobileLiveStudio {
         val bottom = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setBackgroundColor(Color.WHITE); setPadding(32, 24, 32, 32) }
         val pbMic = ProgressBar(act, null, android.R.attr.progressBarStyleHorizontal).apply { max = 100; layoutParams = LinearLayout.LayoutParams(-1, 24).apply { setMargins(0, 8, 0, 16) } }
         val lblState = TextView(act).apply { text = "🟡 وضع المعاينة الآمنة — الكاميرا ظاهرة لك وحدك الآن"; textSize = 14f; setTextColor(Color.parseColor("#B45309")); typeface = Typeface.DEFAULT_BOLD }
-        val btnGo = AdminUiHelper.makeBtn("🔴 ابدأ البث المباشر للفصول الآن", AdminUiHelper.Emerald).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 18, 0, 0) } }
+        val btnGo = AdminUiHelper.makeBtn(act, "🔴 ابدأ البث المباشر للفصول الآن", AdminUiHelper.Emerald).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 18, 0, 0) } }
 
         bottom.addView(AdminUiHelper.makeLabel(act, "🎤 مؤشر صوت المايكروفون:"))
         bottom.addView(pbMic); bottom.addView(lblState); bottom.addView(btnGo)
