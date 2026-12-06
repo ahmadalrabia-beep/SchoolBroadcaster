@@ -24,11 +24,32 @@ object AdminNetwork {
 
     fun autoDiscover(onFound: (String) -> Unit) {
         thread {
+            val found = AtomicBoolean(false)
+            // 1. اكتشاف فوري عبر UDP Broadcast (أقل من نصف ثانية)
+            thread {
+                try {
+                    val sock = DatagramSocket().apply { broadcast = true; soTimeout = 1500 }
+                    val msg = "FIND_SCHOOL_SERVER".toByteArray()
+                    val targets = mutableListOf(InetAddress.getByName("255.255.255.255"))
+                    val myIp = getLocalIp()
+                    if (myIp.contains(".")) targets.add(InetAddress.getByName(myIp.substringBeforeLast(".") + ".255"))
+                    for (t in targets) sock.send(DatagramPacket(msg, msg.size, t, 8895))
+                    val buf = ByteArray(128)
+                    val pkt = DatagramPacket(buf, buf.size)
+                    sock.receive(pkt)
+                    val reply = String(pkt.data, 0, pkt.length)
+                    if (reply.startsWith("SCHOOL_SERVER_HERE|") && found.compareAndSet(false, true)) {
+                        onFound(reply.substringAfter("|").trim())
+                    }
+                    sock.close()
+                } catch (_: Exception) {}
+            }
+
+            // 2. مسح احتياطي سريع للشبكة
             val myIp = getLocalIp()
             if (!myIp.contains(".")) return@thread
             val prefix = myIp.substringBeforeLast(".") + "."
-            val pool = Executors.newFixedThreadPool(15)
-            val found = AtomicBoolean(false)
+            val pool = Executors.newFixedThreadPool(40)
             for (i in 1..254) {
                 val ip = prefix + i
                 if (ip == myIp) continue
@@ -37,7 +58,7 @@ object AdminNetwork {
                     var conn: HttpURLConnection? = null
                     try {
                         conn = URL("http://$ip:8090/hello").openConnection() as HttpURLConnection
-                        conn.connectTimeout = 700; conn.readTimeout = 700
+                        conn.connectTimeout = 400; conn.readTimeout = 400
                         val res = conn.inputStream.bufferedReader().use { it.readText() }
                         if (res.startsWith("SCHOOL_SERVER_OK|") && found.compareAndSet(false, true)) onFound(ip)
                     } catch (_: Exception) {} finally { try { conn?.disconnect() } catch (_: Exception) {} }
