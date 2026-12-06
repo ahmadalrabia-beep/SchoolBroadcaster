@@ -1,7 +1,9 @@
 package com.school.broadcaster
 
+import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -12,6 +14,8 @@ import android.view.View
 import android.widget.*
 import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
 
 object DashboardBuilder {
     var pickedUri: Uri? = null
@@ -40,6 +44,11 @@ object DashboardBuilder {
         val (bOn, tvOn) = AdminUiHelper.makeStatBox(act, "المتصلة", AdminUiHelper.Emerald)
         val (bOff, tvOff) = AdminUiHelper.makeStatBox(act, "غير متصلة", AdminUiHelper.RedAccent)
         statsRow.addView(bTotal); statsRow.addView(bOn); statsRow.addView(bOff); root.addView(statsRow)
+
+        val btnRadio = AdminUiHelper.makeBtn(act, "🎙  بدء إذاعة صوتية حية من الجوال", Color.parseColor("#D97706")).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 22) }
+        }
+        root.addView(btnRadio)
 
         val card = AdminUiHelper.makeCard(act)
         val spTarget = Spinner(act); val spMode = Spinner(act); val spVoice = Spinner(act); val spDur = Spinner(act)
@@ -80,7 +89,33 @@ object DashboardBuilder {
         scroll.addView(root); act.setContentView(scroll)
 
         fun getTarget(): String = if (spTarget.selectedItemPosition <= 0) "all" else roomsList.getOrNull(spTarget.selectedItemPosition - 1)?.id?.toString() ?: "all"
-        btnSend.setOnClickListener { DashboardActions.send(act, handler, serverIp, getTarget(), spMode.selectedItemPosition, txtMsg, txtUrl, pickedUri, spVoice.selectedItemPosition, spDur.selectedItemPosition, "$fullName ($roleName)", btnSend) }
+
+        btnRadio.setOnClickListener {
+            if (ContextCompat.checkSelfPermission(act, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
+                return@setOnClickListener
+            }
+            if (MobileStreamer.isStreaming) {
+                MobileStreamer.stopRadio(serverIp, getTarget(), "$fullName ($roleName)") { live ->
+                    handler.post {
+                        btnRadio.text = if (live) "⏹ إيقاف الإذاعة الصوتية الحية" else "🎙  بدء إذاعة صوتية حية من الجوال"
+                        btnRadio.background = AdminUiHelper.cardBg(if (live) AdminUiHelper.RedAccent else Color.parseColor("#D97706"), 20f)
+                    }
+                }
+            } else {
+                MobileStreamer.startRadio(serverIp, getTarget(), "$fullName ($roleName)") { live ->
+                    handler.post {
+                        btnRadio.text = if (live) "⏹ إيقاف الإذاعة الصوتية الحية" else "🎙  بدء إذاعة صوتية حية من الجوال"
+                        btnRadio.background = AdminUiHelper.cardBg(if (live) AdminUiHelper.RedAccent else Color.parseColor("#D97706"), 20f)
+                    }
+                }
+            }
+        }
+
+        btnSend.setOnClickListener {
+            if (MobileStreamer.isStreaming) MobileStreamer.stopRadio(serverIp, getTarget(), "$fullName ($roleName)") {}
+            DashboardActions.send(act, handler, serverIp, getTarget(), spMode.selectedItemPosition, txtMsg, txtUrl, pickedUri, spVoice.selectedItemPosition, spDur.selectedItemPosition, "$fullName ($roleName)", btnSend)
+        }
         DashboardActions.loadRooms(act, handler, serverIp, tvTotal, tvOn, tvOff, spTarget, roomsContainer) { roomsList = it }
     }
 }
