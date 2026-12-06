@@ -1,10 +1,15 @@
 package com.school.broadcaster
 
-import android.content.*
-import android.graphics.*
+import android.content.ClipboardManager
+import android.content.Context
+import android.content.Intent
+import android.graphics.Color
+import android.graphics.Typeface
 import android.net.Uri
-import android.os.*
-import android.view.*
+import android.os.Handler
+import android.os.Looper
+import android.view.Gravity
+import android.view.View
 import android.widget.*
 import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
@@ -79,7 +84,13 @@ object DashboardBuilder {
         scroll.addView(root); act.setContentView(scroll)
 
         fun getTarget(): String = if (spTarget.selectedItemPosition <= 0) "all" else roomsList.getOrNull(spTarget.selectedItemPosition - 1)?.id?.toString() ?: "all"
-        btnCam.setOnClickListener { act.startActivity(Intent(act, CameraLiveActivity::class.java).apply { putExtra("serverIp", serverIp); putExtra("target", getTarget()); putExtra("sender", "$fullName ($roleName)") }) }
+        btnCam.setOnClickListener {
+            val camIntent = Intent(act, CameraLiveActivity::class.java)
+            camIntent.putExtra("serverIp", serverIp)
+            camIntent.putExtra("target", getTarget())
+            camIntent.putExtra("sender", "$fullName ($roleName)")
+            act.startActivity(camIntent)
+        }
         btnSend.setOnClickListener { DashboardActions.send(act, handler, serverIp, getTarget(), spMode.selectedItemPosition, txtMsg, txtUrl, pickedUri, spVoice.selectedItemPosition, spDur.selectedItemPosition, "$fullName ($roleName)", btnSend) }
         DashboardActions.loadRooms(act, handler, serverIp, tvTotal, tvOn, tvOff, spTarget, roomsContainer) { roomsList = it }
     }
