@@ -2,7 +2,6 @@ package com.school.broadcaster
 
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.Intent
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -34,16 +33,13 @@ object DashboardBuilder {
         val userBox = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
         userBox.addView(TextView(act).apply { text = "👤 $fullName ($roleName)"; textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
         userBox.addView(TextView(act).apply { text = "السيرفر: $serverIp  |  $appVersion"; textSize = 12f; setTextColor(Color.parseColor("#99F6E4")) })
-        topBar.addView(userBox); topBar.addView(AdminUiHelper.makeBtn("خروج", AdminUiHelper.RedAccent).apply { setOnClickListener { onLogout() } }); root.addView(topBar)
+        topBar.addView(userBox); topBar.addView(AdminUiHelper.makeBtn(act, "خروج", AdminUiHelper.RedAccent).apply { setOnClickListener { onLogout() } }); root.addView(topBar)
 
         val statsRow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 22) } }
         val (bTotal, tvTotal) = AdminUiHelper.makeStatBox(act, "الإجمالي", AdminUiHelper.DarkTeal)
         val (bOn, tvOn) = AdminUiHelper.makeStatBox(act, "المتصلة", AdminUiHelper.Emerald)
         val (bOff, tvOff) = AdminUiHelper.makeStatBox(act, "غير متصلة", AdminUiHelper.RedAccent)
         statsRow.addView(bTotal); statsRow.addView(bOn); statsRow.addView(bOff); root.addView(statsRow)
-
-        val btnCam = AdminUiHelper.makeBtn("🎥  فتح البث المباشر من كاميرا الجوال (عالي الدقة)", AdminUiHelper.RedAccent).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 24) } }
-        root.addView(btnCam)
 
         val card = AdminUiHelper.makeCard(act)
         val spTarget = Spinner(act); val spMode = Spinner(act); val spVoice = Spinner(act); val spDur = Spinner(act)
@@ -55,16 +51,16 @@ object DashboardBuilder {
         val txtMsg = EditText(act).apply { hint = "اكتب نص الإعلان هنا..."; minLines = 2; background = AdminUiHelper.cardBg(Color.WHITE, 16f); setPadding(24, 20, 24, 20) }
         val linkBox = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; visibility = View.GONE }
         val txtUrl = EditText(act).apply { hint = "https://..."; layoutParams = LinearLayout.LayoutParams(0, -2, 1f); background = AdminUiHelper.cardBg(Color.WHITE, 16f); setPadding(24, 20, 24, 20); layoutDirection = View.LAYOUT_DIRECTION_LTR }
-        val btnPaste = AdminUiHelper.makeBtn("📋 لصق", AdminUiHelper.DarkTeal).apply { setOnClickListener { val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; txtUrl.setText(cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim() ?: "") } }
+        val btnPaste = AdminUiHelper.makeBtn(act, "📋 لصق", AdminUiHelper.DarkTeal).apply { setOnClickListener { val cm = act.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager; txtUrl.setText(cm.primaryClip?.getItemAt(0)?.text?.toString()?.trim() ?: "") } }
         linkBox.addView(txtUrl); linkBox.addView(btnPaste)
 
         val fileBox = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; visibility = View.GONE }
-        val btnPick = AdminUiHelper.makeBtn("📁 اختيار صورة أو فيديو أو صوت من الجوال", Color.parseColor("#475569")).apply { setOnClickListener { filePicker.launch("*/*") } }
+        val btnPick = AdminUiHelper.makeBtn(act, "📁 اختيار صورة أو فيديو أو صوت من الجوال", Color.parseColor("#475569")).apply { setOnClickListener { filePicker.launch("*/*") } }
         lblPickedFile = TextView(act).apply { text = "لم يتم اختيار ملف بعد"; textSize = 13f; setTextColor(Color.GRAY); setPadding(0, 10, 0, 10) }
         fileBox.addView(btnPick); fileBox.addView(lblPickedFile!!)
 
         val lblV = AdminUiHelper.makeLabel(act, "نوع الصوت:"); val lblD = AdminUiHelper.makeLabel(act, "مدة العرض:")
-        val btnSend = AdminUiHelper.makeBtn("🚀 تنفيذ الإرسال الآن", AdminUiHelper.Emerald).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 24, 0, 0) } }
+        val btnSend = AdminUiHelper.makeBtn(act, "🚀 تنفيذ الإرسال الآن", AdminUiHelper.Emerald).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 24, 0, 0) } }
 
         spMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(p: AdapterView<*>?) {}
@@ -84,13 +80,6 @@ object DashboardBuilder {
         scroll.addView(root); act.setContentView(scroll)
 
         fun getTarget(): String = if (spTarget.selectedItemPosition <= 0) "all" else roomsList.getOrNull(spTarget.selectedItemPosition - 1)?.id?.toString() ?: "all"
-        btnCam.setOnClickListener {
-            val camIntent = Intent(act, CameraLiveActivity::class.java)
-            camIntent.putExtra("serverIp", serverIp)
-            camIntent.putExtra("target", getTarget())
-            camIntent.putExtra("sender", "$fullName ($roleName)")
-            act.startActivity(camIntent)
-        }
         btnSend.setOnClickListener { DashboardActions.send(act, handler, serverIp, getTarget(), spMode.selectedItemPosition, txtMsg, txtUrl, pickedUri, spVoice.selectedItemPosition, spDur.selectedItemPosition, "$fullName ($roleName)", btnSend) }
         DashboardActions.loadRooms(act, handler, serverIp, tvTotal, tvOn, tvOff, spTarget, roomsContainer) { roomsList = it }
     }
