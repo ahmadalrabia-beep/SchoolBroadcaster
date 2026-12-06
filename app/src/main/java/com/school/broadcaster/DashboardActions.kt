@@ -1,0 +1,68 @@
+package com.school.broadcaster
+
+import android.net.Uri
+import android.os.Handler
+import android.provider.OpenableColumns
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import kotlin.concurrent.thread
+
+object DashboardActions {
+    fun getFileName(act: AppCompatActivity, uri: Uri): String {
+        var name = "file.jpg"
+        act.contentResolver.query(uri, null, null, null, null)?.use { c ->
+            val idx = c.getColumnIndex(OpenableColumns.DISPLAY_NAME)
+            if (idx >= 0 && c.moveToFirst()) name = c.getString(idx)
+        }
+        return name
+    }
+
+    fun send(
+        act: AppCompatActivity, handler: Handler, serverIp: String, target: String,
+        mIdx: Int, txtMsg: EditText, txtUrl: EditText, pickedUri: Uri?,
+        voiceIdx: Int, durIdx: Int, sender: String, btnSend: Button
+    ) {
+        val mode = when (mIdx) { 0 -> "text"; 1 -> "live"; 2 -> "media"; else -> "idle" }
+        val textVal = if (mIdx == 0) txtMsg.text.toString().trim() else if (mIdx == 1) txtUrl.text.toString().trim() else ""
+        val durSec = when (durIdx) { 0 -> 30; 1 -> 60; 2 -> 120; 3 -> 300; else -> 0 }
+        if (mIdx == 0 && textVal.isEmpty()) { Toast.makeText(act, "اكتب نص الإعلان أولاً", Toast.LENGTH_SHORT).show(); return }
+        if (mIdx == 1 && textVal.isEmpty()) { Toast.makeText(act, "ألصق رابط الفيديو أولاً", Toast.LENGTH_SHORT).show(); return }
+        if (mIdx == 2 && pickedUri == null) { Toast.makeText(act, "اختر ملفاً من الجوال أولاً", Toast.LENGTH_SHORT).show(); return }
+
+        btnSend.isEnabled = false; btnSend.text = "⏳ جاري الإرسال..."
+        thread {
+            val stream = if (mIdx == 2 && pickedUri != null) act.contentResolver.openInputStream(pickedUri) else null
+            val ext = if (mIdx == 2 && pickedUri != null) "." + getFileName(act, pickedUri).substringAfterLast('.', "jpg") else ""
+            val ok = AdminNetwork.sendCommand(serverIp, target, mode, textVal, voiceIdx, durSec, sender, stream, ext)
+            handler.post {
+                btnSend.isEnabled = true; btnSend.text = "🚀 تنفيذ الإرسال الآن"
+                if (ok) { Toast.makeText(act, "✅ تم الإرسال بنجاح!", Toast.LENGTH_SHORT).show(); if (mIdx == 0) txtMsg.setText("") }
+                else Toast.makeText(act, "❌ فشل الإرسال، تحقق من الاتصال", Toast.LENGTH_LONG).show()
+            }
+        }
+    }
+
+    fun loadRooms(
+        act: AppCompatActivity, handler: Handler, serverIp: String,
+        tvTotal: TextView, tvOn: TextView, tvOff: TextView, spTarget: Spinner,
+        roomsContainer: LinearLayout, onLoaded: (List<RoomItem>) -> Unit
+    ) {
+        thread {
+            val list = AdminNetwork.fetchRooms(serverIp)
+            handler.post {
+                onLoaded(list)
+                val onCnt = list.count { it.online }
+                tvTotal.text = list.size.toString(); tvOn.text = onCnt.toString(); tvOff.text = (list.size - onCnt).toString()
+                val names = mutableListOf("جميع الشاشات (${list.size})").apply { addAll(list.map { "${it.id} - ${it.name}" }) }
+                spTarget.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, names)
+                roomsContainer.removeAllViews()
+                for (r in list) {
+                    roomsContainer.addView(TextView(act).apply {
+                        text = (if (r.online) "🟢 " else "🔴 ") + "${r.name}  —  (${r.mode})"
+                        textSize = 14f; setTextColor(if (r.online) AdminUiHelper.Emerald else AdminUiHelper.RedAccent); setPadding(0, 10, 0, 10)
+                    })
+                }
+            }
+        }
+    }
+}
