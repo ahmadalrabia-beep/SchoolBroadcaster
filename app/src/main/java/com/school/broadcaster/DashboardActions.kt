@@ -57,8 +57,14 @@ object DashboardActions {
                 spTarget.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, names)
                 roomsContainer.removeAllViews()
                 for (r in list) {
+                    val modeAr = when (r.mode) {
+                        "text" -> "📢 إعلان نصي وصوتي"
+                        "media" -> "🖼 عرض صورة / ملف"
+                        "live" -> "📺 بث مباشر / فيديو"
+                        else -> "🕒 وضع الساعة (انتظار)"
+                    }
                     roomsContainer.addView(TextView(act).apply {
-                        text = (if (r.online) "🟢 " else "🔴 ") + "${r.name}  —  (${r.mode})"
+                        text = (if (r.online) "🟢 " else "🔴 ") + "${r.name}  —  ($modeAr)"
                         textSize = 14f; setTextColor(if (r.online) AdminUiHelper.Emerald else AdminUiHelper.RedAccent); setPadding(0, 10, 0, 10)
                     })
                 }
