@@ -1,9 +1,7 @@
 package com.school.broadcaster
 
-import android.Manifest
 import android.content.ClipboardManager
 import android.content.Context
-import android.content.pm.PackageManager
 import android.graphics.Color
 import android.graphics.Typeface
 import android.net.Uri
@@ -14,56 +12,41 @@ import android.view.View
 import android.widget.*
 import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
-import androidx.core.app.ActivityCompat
-import androidx.core.content.ContextCompat
 
 object DashboardBuilder {
     var pickedUri: Uri? = null
     var lblPickedFile: TextView? = null
 
     fun onFilePicked(act: AppCompatActivity, uri: Uri?) {
-        if (uri != null) {
-            pickedUri = uri
-            lblPickedFile?.text = "📎 " + DashboardActions.getFileName(act, uri)
-            lblPickedFile?.setTextColor(AdminUiHelper.Emerald)
-        }
+        if (uri != null) { pickedUri = uri; lblPickedFile?.text = "📎 " + DashboardActions.getFileName(act, uri); lblPickedFile?.setTextColor(AdminUiHelper.Emerald) }
     }
 
-    fun show(
-        act: AppCompatActivity, serverIp: String, fullName: String, roleName: String,
-        appVersion: String, filePicker: ActivityResultLauncher<String>, onLogout: () -> Unit
-    ) {
-        val handler = Handler(Looper.getMainLooper())
-        var roomsList = listOf<RoomItem>()
-        pickedUri = null
-
+    fun show(act: AppCompatActivity, serverIp: String, fullName: String, roleName: String, appVersion: String, filePicker: ActivityResultLauncher<String>, onLogout: () -> Unit) {
+        val handler = Handler(Looper.getMainLooper()); pickedUri = null
         val scroll = ScrollView(act).apply { setBackgroundColor(AdminUiHelper.SlateBg) }
         val root = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; setPadding(32, 32, 32, 40) }
 
         val topBar = LinearLayout(act).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             background = AdminUiHelper.cardBg(AdminUiHelper.DarkTeal, 22f, AdminUiHelper.DarkTeal)
-            setPadding(28, 24, 28, 24)
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 22) }
+            setPadding(28, 24, 28, 24); layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 22) }
         }
         val userBox = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -2, 1f) }
-        userBox.addView(TextView(act).apply { text = "👤 $fullName ($roleName)"; textSize = 16f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
-        userBox.addView(TextView(act).apply { text = "السيرفر: $serverIp  |  $appVersion"; textSize = 12f; setTextColor(Color.parseColor("#99F6E4")) })
-        topBar.addView(userBox)
-        topBar.addView(AdminUiHelper.makeBtn(act, "خروج", AdminUiHelper.RedAccent).apply { setOnClickListener { onLogout() } })
-        root.addView(topBar)
+        userBox.addView(TextView(act).apply { text = "👤 $fullName ($roleName)  |  $appVersion"; textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
+        val lblConn = TextView(act).apply { text = "⏳ جاري التحقق من الاتصال بالسيرفر..."; textSize = 12f; setTextColor(Color.parseColor("#99F6E4")); setPadding(0, 6, 0, 0) }
+        userBox.addView(lblConn)
+        topBar.addView(userBox); topBar.addView(AdminUiHelper.makeBtn(act, "خروج", AdminUiHelper.RedAccent).apply { setOnClickListener { onLogout() } }); root.addView(topBar)
 
         val statsRow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 22) } }
         val (bTotal, tvTotal) = AdminUiHelper.makeStatBox(act, "الإجمالي", AdminUiHelper.DarkTeal)
         val (bOn, tvOn) = AdminUiHelper.makeStatBox(act, "المتصلة", AdminUiHelper.Emerald)
         val (bOff, tvOff) = AdminUiHelper.makeStatBox(act, "غير متصلة", AdminUiHelper.RedAccent)
-        statsRow.addView(bTotal); statsRow.addView(bOn); statsRow.addView(bOff)
-        root.addView(statsRow)
+        statsRow.addView(bTotal); statsRow.addView(bOn); statsRow.addView(bOff); root.addView(statsRow)
 
-        val btnCamStudio = AdminUiHelper.makeBtn(act, "🎥  استوديو البث المباشر (كاميرا ومعاينة)", AdminUiHelper.RedAccent).apply {
+        val btnEmergency = AdminUiHelper.makeBtn(act, "🚨  تنبيه طوارئ عاجل لجميع الفصول", Color.parseColor("#991B1B")).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 14) }
         }
-        root.addView(btnCamStudio)
+        root.addView(btnEmergency)
 
         val btnRadio = AdminUiHelper.makeBtn(act, "🎙  بدء إذاعة صوتية حية من الجوال", Color.parseColor("#D97706")).apply {
             layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 22) }
@@ -88,69 +71,26 @@ object DashboardBuilder {
         lblPickedFile = TextView(act).apply { text = "لم يتم اختيار ملف بعد"; textSize = 13f; setTextColor(Color.GRAY); setPadding(0, 10, 0, 10) }
         fileBox.addView(btnPick); fileBox.addView(lblPickedFile!!)
 
-        val lblV = AdminUiHelper.makeLabel(act, "نوع الصوت:")
-        val lblD = AdminUiHelper.makeLabel(act, "مدة العرض:")
+        val lblV = AdminUiHelper.makeLabel(act, "نوع الصوت:"); val lblD = AdminUiHelper.makeLabel(act, "مدة العرض:")
         val btnSend = AdminUiHelper.makeBtn(act, "🚀 تنفيذ الإرسال الآن", AdminUiHelper.Emerald).apply { layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 24, 0, 0) } }
 
         spMode.onItemSelectedListener = object : AdapterView.OnItemSelectedListener {
             override fun onNothingSelected(p: AdapterView<*>?) {}
             override fun onItemSelected(p: AdapterView<*>?, v: View?, pos: Int, id: Long) {
-                txtMsg.visibility = if (pos == 0) View.VISIBLE else View.GONE
-                lblV.visibility = if (pos == 0) View.VISIBLE else View.GONE
-                spVoice.visibility = if (pos == 0) View.VISIBLE else View.GONE
-                linkBox.visibility = if (pos == 1) View.VISIBLE else View.GONE
-                fileBox.visibility = if (pos == 2) View.VISIBLE else View.GONE
-                val showDur = (pos == 0 || pos == 2)
-                lblD.visibility = if (showDur) View.VISIBLE else View.GONE
-                spDur.visibility = if (showDur) View.VISIBLE else View.GONE
+                txtMsg.visibility = if (pos == 0) View.VISIBLE else View.GONE; lblV.visibility = if (pos == 0) View.VISIBLE else View.GONE; spVoice.visibility = if (pos == 0) View.VISIBLE else View.GONE
+                linkBox.visibility = if (pos == 1) View.VISIBLE else View.GONE; fileBox.visibility = if (pos == 2) View.VISIBLE else View.GONE
+                val showDur = (pos == 0 || pos == 2); lblD.visibility = if (showDur) View.VISIBLE else View.GONE; spDur.visibility = if (showDur) View.VISIBLE else View.GONE
             }
         }
 
-        card.addView(AdminUiHelper.makeLabel(act, "الشاشة المستهدفة:")); card.addView(spTarget)
-        card.addView(AdminUiHelper.makeLabel(act, "نوع العرض:")); card.addView(spMode)
-        card.addView(txtMsg); card.addView(linkBox); card.addView(fileBox)
-        card.addView(lblV); card.addView(spVoice); card.addView(lblD); card.addView(spDur); card.addView(btnSend)
+        card.addView(AdminUiHelper.makeLabel(act, "الشاشة المستهدفة:")); card.addView(spTarget); card.addView(AdminUiHelper.makeLabel(act, "نوع العرض:")); card.addView(spMode)
+        card.addView(txtMsg); card.addView(linkBox); card.addView(fileBox); card.addView(lblV); card.addView(spVoice); card.addView(lblD); card.addView(spDur); card.addView(btnSend)
         root.addView(card)
 
-        val roomsCard = AdminUiHelper.makeCard(act)
-        roomsCard.addView(AdminUiHelper.makeLabel(act, "📋 حالة شاشات الفصول:"))
-        val roomsContainer = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }
-        roomsCard.addView(roomsContainer); root.addView(roomsCard)
+        val roomsCard = AdminUiHelper.makeCard(act); roomsCard.addView(AdminUiHelper.makeLabel(act, "📋 حالة شاشات الفصول:"))
+        val roomsContainer = LinearLayout(act).apply { orientation = LinearLayout.VERTICAL }; roomsCard.addView(roomsContainer); root.addView(roomsCard)
         scroll.addView(root); act.setContentView(scroll)
 
-        fun getTarget(): String = if (spTarget.selectedItemPosition <= 0) "all" else roomsList.getOrNull(spTarget.selectedItemPosition - 1)?.id?.toString() ?: "all"
-
-        btnCamStudio.setOnClickListener {
-            if (MobileStreamer.isStreaming) MobileStreamer.stopRadio(serverIp, getTarget(), "$fullName ($roleName)") {}
-            MobileLiveStudio.open(act, serverIp, getTarget(), "$fullName ($roleName)")
-        }
-
-        btnRadio.setOnClickListener {
-            if (ContextCompat.checkSelfPermission(act, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-                ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.RECORD_AUDIO), 101)
-                return@setOnClickListener
-            }
-            if (MobileStreamer.isStreaming) {
-                MobileStreamer.stopRadio(serverIp, getTarget(), "$fullName ($roleName)") { live ->
-                    handler.post {
-                        btnRadio.text = if (live) "⏹ إيقاف الإذاعة الصوتية الحية" else "🎙  بدء إذاعة صوتية حية من الجوال"
-                        btnRadio.background = AdminUiHelper.cardBg(if (live) AdminUiHelper.RedAccent else Color.parseColor("#D97706"), 20f)
-                    }
-                }
-            } else {
-                MobileStreamer.startRadio(serverIp, getTarget(), "$fullName ($roleName)") { live ->
-                    handler.post {
-                        btnRadio.text = if (live) "⏹ إيقاف الإذاعة الصوتية الحية" else "🎙  بدء إذاعة صوتية حية من الجوال"
-                        btnRadio.background = AdminUiHelper.cardBg(if (live) AdminUiHelper.RedAccent else Color.parseColor("#D97706"), 20f)
-                    }
-                }
-            }
-        }
-
-        btnSend.setOnClickListener {
-            if (MobileStreamer.isStreaming) MobileStreamer.stopRadio(serverIp, getTarget(), "$fullName ($roleName)") {}
-            DashboardActions.send(act, handler, serverIp, getTarget(), spMode.selectedItemPosition, txtMsg, txtUrl, pickedUri, spVoice.selectedItemPosition, spDur.selectedItemPosition, "$fullName ($roleName)", btnSend)
-        }
-        DashboardActions.loadRooms(act, handler, serverIp, tvTotal, tvOn, tvOff, spTarget, roomsContainer) { roomsList = it }
+        DashboardButtons.bind(act, handler, serverIp, fullName, roleName, lblConn, tvTotal, tvOn, tvOff, spTarget, spMode, spVoice, spDur, txtMsg, txtUrl, roomsContainer, btnEmergency, btnRadio, btnSend) { pickedUri }
     }
 }
