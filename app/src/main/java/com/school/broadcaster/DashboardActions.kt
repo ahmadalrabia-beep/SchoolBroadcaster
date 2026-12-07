@@ -37,7 +37,11 @@ object DashboardActions {
             val ok = AdminNetwork.sendCommand(serverIp, target, mode, textVal, voiceIdx, durSec, sender, stream, ext)
             handler.post {
                 btnSend.isEnabled = true; btnSend.text = "🚀 تنفيذ الإرسال الآن"
-                if (ok) { Toast.makeText(act, "✅ تم الإرسال بنجاح!", Toast.LENGTH_SHORT).show(); if (mIdx == 0) txtMsg.setText("") }
+                if (ok) {
+                    Toast.makeText(act, "✅ تم الإرسال بنجاح!", Toast.LENGTH_SHORT).show()
+                    if (mIdx == 0) txtMsg.setText("")
+                    if (mIdx == 1) txtUrl.setText("")
+                }
                 else Toast.makeText(act, "❌ فشل الإرسال، تحقق من الاتصال", Toast.LENGTH_LONG).show()
             }
         }
@@ -70,6 +74,7 @@ object DashboardActions {
                 for (r in list) {
                     val modeAr = when (r.mode) {
                         "emergency" -> "🚨 تنبيه طوارئ عاجل"
+                        "error" -> "⚠ تعذر تشغيل الرابط (عاد للساعة)"
                         "text" -> "📢 إعلان نصي وصوتي"
                         "media" -> "🖼 عرض صورة / ملف"
                         "live" -> "📺 بث مباشر / فيديو"
