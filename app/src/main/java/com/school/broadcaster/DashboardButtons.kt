@@ -1,0 +1,69 @@
+package com.school.broadcaster
+
+import android.Manifest
+import android.app.AlertDialog
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.net.Uri
+import android.os.Handler
+import android.widget.*
+import androidx.appcompat.app.AppCompatActivity
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import kotlin.concurrent.thread
+
+object DashboardButtons {
+    fun bind(
+        act: AppCompatActivity, handler: Handler, serverIp: String,
+        fullName: String, roleName: String, lblConn: TextView,
+        tvTotal: TextView, tvOn: TextView, tvOff: TextView,
+        spTarget: Spinner, spMode: Spinner, spVoice: Spinner, spDur: Spinner,
+        txtMsg: EditText, txtUrl: EditText, roomsContainer: LinearLayout,
+        btnEmergency: Button, btnRadio: Button, btnSend: Button,
+        getPickedUri: () -> Uri?
+    ) {
+        var roomsList = listOf<RoomItem>()
+        fun getTarget(): String = if (spTarget.selectedItemPosition <= 0) "all" else roomsList.getOrNull(spTarget.selectedItemPosition - 1)?.id?.toString() ?: "all"
+
+        btnEmergency.setOnClickListener {
+            AlertDialog.Builder(act).setTitle("🚨 تأكيد تنبيه الطوارئ").setMessage("هل تريد قطع البث في جميع الفصول وإرسال تنبيه طوارئ عاجل الآن؟")
+                .setPositiveButton("نعم، أرسل الآن") { _, _ ->
+                    thread {
+                        val ok = AdminNetwork.sendCommand(serverIp, "all", "emergency", "", 1, 0, "🚨 طوارئ ($fullName)")
+                        handler.post { Toast.makeText(act, if (ok) "🚨 تم إرسال تنبيه الطوارئ لجميع الفصول!" else "❌ فشل الإرسال", Toast.LENGTH_LONG).show() }
+                    }
+                }.setNegativeButton("إلغاء", null).show()
+        }
+
+        btnRadio.setOnClickListener {
+            if (ContextCompat.checkSelfPermission(act, Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
+                ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.RECORD_AUDIO), 101); return@setOnClickListener
+            }
+            if (MobileStreamer.isStreaming) {
+                MobileStreamer.stopRadio(serverIp, getTarget(), "$fullName ($roleName)") { live ->
+                    handler.post { btnRadio.text = if (live) "⏹ إيقاف الإذاعة الصوتية الحية" else "🎙  بدء إذاعة صوتية حية من الجوال"; btnRadio.background = AdminUiHelper.cardBg(if (live) AdminUiHelper.RedAccent else Color.parseColor("#D97706"), 20f) }
+                }
+            } else {
+                MobileStreamer.startRadio(serverIp, getTarget(), "$fullName ($roleName)") { live ->
+                    handler.post { btnRadio.text = if (live) "⏹ إيقاف الإذاعة الصوتية الحية" else "🎙  بدء إذاعة صوتية حية من الجوال"; btnRadio.background = AdminUiHelper.cardBg(if (live) AdminUiHelper.RedAccent else Color.parseColor("#D97706"), 20f) }
+                }
+            }
+        }
+
+        btnSend.setOnClickListener {
+            if (MobileStreamer.isStreaming) MobileStreamer.stopRadio(serverIp, getTarget(), "$fullName ($roleName)") {}
+            DashboardActions.send(act, handler, serverIp, getTarget(), spMode.selectedItemPosition, txtMsg, txtUrl, getPickedUri(), spVoice.selectedItemPosition, spDur.selectedItemPosition, "$fullName ($roleName)", btnSend)
+        }
+
+        var first = true
+        handler.post(object : Runnable {
+            override fun run() {
+                if (!act.isFinishing) {
+                    DashboardActions.loadRooms(act, handler, serverIp, lblConn, tvTotal, tvOn, tvOff, spTarget, roomsContainer, first) { roomsList = it }
+                    first = false
+                    handler.postDelayed(this, 4000)
+                }
+            }
+        })
+    }
+}
