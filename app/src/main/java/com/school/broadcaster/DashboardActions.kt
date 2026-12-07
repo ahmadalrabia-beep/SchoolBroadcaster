@@ -1,5 +1,6 @@
 package com.school.broadcaster
 
+import android.graphics.Color
 import android.net.Uri
 import android.os.Handler
 import android.provider.OpenableColumns
@@ -43,21 +44,32 @@ object DashboardActions {
     }
 
     fun loadRooms(
-        act: AppCompatActivity, handler: Handler, serverIp: String,
+        act: AppCompatActivity, handler: Handler, serverIp: String, lblConn: TextView,
         tvTotal: TextView, tvOn: TextView, tvOff: TextView, spTarget: Spinner,
-        roomsContainer: LinearLayout, onLoaded: (List<RoomItem>) -> Unit
+        roomsContainer: LinearLayout, firstLoad: Boolean, onLoaded: (List<RoomItem>) -> Unit
     ) {
         thread {
             val list = AdminNetwork.fetchRooms(serverIp)
             handler.post {
+                if (list == null) {
+                    lblConn.text = "⚠ السيرفر غير متصل ($serverIp) — جاري إعادة المحاولة..."
+                    lblConn.setTextColor(Color.parseColor("#FCA5A5"))
+                    return@post
+                }
+                lblConn.text = "● متصل بالسيرفر المركزي ($serverIp)"
+                lblConn.setTextColor(Color.parseColor("#4ADE80"))
+
                 onLoaded(list)
                 val onCnt = list.count { it.online }
                 tvTotal.text = list.size.toString(); tvOn.text = onCnt.toString(); tvOff.text = (list.size - onCnt).toString()
-                val names = mutableListOf("جميع الشاشات (${list.size})").apply { addAll(list.map { "${it.id} - ${it.name}" }) }
-                spTarget.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, names)
+                if (firstLoad || spTarget.adapter == null || spTarget.count != list.size + 1) {
+                    val names = mutableListOf("جميع الشاشات (${list.size})").apply { addAll(list.map { "${it.id} - ${it.name}" }) }
+                    spTarget.adapter = ArrayAdapter(act, android.R.layout.simple_spinner_dropdown_item, names)
+                }
                 roomsContainer.removeAllViews()
                 for (r in list) {
                     val modeAr = when (r.mode) {
+                        "emergency" -> "🚨 تنبيه طوارئ عاجل"
                         "text" -> "📢 إعلان نصي وصوتي"
                         "media" -> "🖼 عرض صورة / ملف"
                         "live" -> "📺 بث مباشر / فيديو"
