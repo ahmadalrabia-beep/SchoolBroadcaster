@@ -25,7 +25,6 @@ object AdminNetwork {
     fun autoDiscover(onFound: (String) -> Unit) {
         thread {
             val found = AtomicBoolean(false)
-            // 1. اكتشاف فوري عبر UDP Broadcast (أقل من نصف ثانية)
             thread {
                 try {
                     val sock = DatagramSocket().apply { broadcast = true; soTimeout = 1500 }
@@ -45,11 +44,10 @@ object AdminNetwork {
                 } catch (_: Exception) {}
             }
 
-            // 2. مسح احتياطي سريع للشبكة
             val myIp = getLocalIp()
             if (!myIp.contains(".")) return@thread
             val prefix = myIp.substringBeforeLast(".") + "."
-            val pool = Executors.newFixedThreadPool(40)
+            val pool = Executors.newFixedThreadPool(30)
             for (i in 1..254) {
                 val ip = prefix + i
                 if (ip == myIp) continue
@@ -80,11 +78,11 @@ object AdminNetwork {
         } catch (_: Exception) { null } finally { try { conn?.disconnect() } catch (_: Exception) {} }
     }
 
-    fun fetchRooms(ip: String): List<RoomItem> {
+    fun fetchRooms(ip: String): List<RoomItem>? {
         var conn: HttpURLConnection? = null
         return try {
             conn = URL("http://$ip:8090/api/rooms").openConnection() as HttpURLConnection
-            conn.connectTimeout = 4000; conn.readTimeout = 4000
+            conn.connectTimeout = 3000; conn.readTimeout = 3000
             val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
             val now = System.currentTimeMillis() / 1000L
             val list = mutableListOf<RoomItem>()
@@ -94,7 +92,7 @@ object AdminNetwork {
                 list.add(RoomItem(o.getInt("id"), o.getString("name"), o.optString("device_ip", ""), on, o.optString("mode", "idle"), o.optString("sender", "")))
             }
             list
-        } catch (_: Exception) { emptyList() } finally { try { conn?.disconnect() } catch (_: Exception) {} }
+        } catch (_: Exception) { null } finally { try { conn?.disconnect() } catch (_: Exception) {} }
     }
 
     fun sendCommand(
@@ -105,7 +103,7 @@ object AdminNetwork {
         return try {
             val q = "target=${URLEncoder.encode(target, "UTF-8")}&mode=$mode&text=${URLEncoder.encode(text, "UTF-8")}&voice=$voice&duration=$duration&sender=${URLEncoder.encode(sender, "UTF-8")}&ext=${URLEncoder.encode(ext, "UTF-8")}"
             conn = URL("http://$ip:8090/api/command?$q").openConnection() as HttpURLConnection
-            conn.requestMethod = "POST"; conn.doOutput = true; conn.connectTimeout = 15000; conn.readTimeout = 60000
+            conn.requestMethod = "POST"; conn.doOutput = true; conn.connectTimeout = 15000; conn.readTimeout = 90000
             conn.outputStream.use { out ->
                 if (fileStream != null) fileStream.use { it.copyTo(out) }
                 else out.write(byteArrayOf())
