@@ -23,6 +23,7 @@ object DashboardButtons {
         getPickedUri: () -> Uri?
     ) {
         var roomsList = listOf<RoomItem>()
+        val userTitle = "$fullName ($roleName)"
         fun getTarget(): String = if (spTarget.selectedItemPosition <= 0) "all" else roomsList.getOrNull(spTarget.selectedItemPosition - 1)?.id?.toString() ?: "all"
 
         btnEmergency.setOnClickListener {
@@ -40,26 +41,26 @@ object DashboardButtons {
                 ActivityCompat.requestPermissions(act, arrayOf(Manifest.permission.RECORD_AUDIO), 101); return@setOnClickListener
             }
             if (MobileStreamer.isStreaming) {
-                MobileStreamer.stopRadio(serverIp, getTarget(), "$fullName ($roleName)") { live ->
+                MobileStreamer.stopRadio(serverIp, getTarget(), userTitle) { live ->
                     handler.post { btnRadio.text = if (live) "⏹ إيقاف الإذاعة الصوتية الحية" else "🎙  بدء إذاعة صوتية حية من الجوال"; btnRadio.background = AdminUiHelper.cardBg(if (live) AdminUiHelper.RedAccent else Color.parseColor("#D97706"), 20f) }
                 }
             } else {
-                MobileStreamer.startRadio(serverIp, getTarget(), "$fullName ($roleName)") { live ->
+                MobileStreamer.startRadio(serverIp, getTarget(), userTitle) { live ->
                     handler.post { btnRadio.text = if (live) "⏹ إيقاف الإذاعة الصوتية الحية" else "🎙  بدء إذاعة صوتية حية من الجوال"; btnRadio.background = AdminUiHelper.cardBg(if (live) AdminUiHelper.RedAccent else Color.parseColor("#D97706"), 20f) }
                 }
             }
         }
 
         btnSend.setOnClickListener {
-            if (MobileStreamer.isStreaming) MobileStreamer.stopRadio(serverIp, getTarget(), "$fullName ($roleName)") {}
-            DashboardActions.send(act, handler, serverIp, getTarget(), spMode.selectedItemPosition, txtMsg, txtUrl, getPickedUri(), spVoice.selectedItemPosition, spDur.selectedItemPosition, "$fullName ($roleName)", btnSend)
+            if (MobileStreamer.isStreaming) MobileStreamer.stopRadio(serverIp, getTarget(), userTitle) {}
+            DashboardActions.send(act, handler, serverIp, getTarget(), spMode.selectedItemPosition, txtMsg, txtUrl, getPickedUri(), spVoice.selectedItemPosition, spDur.selectedItemPosition, userTitle, btnSend)
         }
 
         var first = true
         handler.post(object : Runnable {
             override fun run() {
                 if (!act.isFinishing) {
-                    DashboardActions.loadRooms(act, handler, serverIp, lblConn, tvTotal, tvOn, tvOff, spTarget, roomsContainer, first) { roomsList = it }
+                    DashboardActions.loadRooms(act, handler, serverIp, userTitle, lblConn, tvTotal, tvOn, tvOff, spTarget, roomsContainer, first) { roomsList = it }
                     first = false
                     handler.postDelayed(this, 4000)
                 }
