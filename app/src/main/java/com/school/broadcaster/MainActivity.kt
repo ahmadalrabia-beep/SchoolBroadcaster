@@ -11,7 +11,7 @@ import androidx.appcompat.app.AppCompatActivity
 import kotlin.concurrent.thread
 
 class MainActivity : AppCompatActivity() {
-    private val appVersion = "v3.2"
+    private val appVersion = "v3.6"
     private var serverIp = ""
     private var fullName = ""
     private var roleName = ""
