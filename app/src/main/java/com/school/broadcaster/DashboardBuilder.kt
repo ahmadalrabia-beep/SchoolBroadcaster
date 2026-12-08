@@ -12,6 +12,10 @@ import android.view.View
 import android.widget.*
 import androidx.activity.result.ActivityResultLauncher
 import androidx.appcompat.app.AppCompatActivity
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import kotlin.concurrent.thread
 
 object DashboardBuilder {
     var pickedUri: Uri? = null
@@ -35,7 +39,20 @@ object DashboardBuilder {
         userBox.addView(TextView(act).apply { text = "👤 $fullName ($roleName)  |  $appVersion"; textSize = 15f; setTextColor(Color.WHITE); typeface = Typeface.DEFAULT_BOLD })
         val lblConn = TextView(act).apply { text = "⏳ جاري التحقق من الاتصال بالسيرفر..."; textSize = 12f; setTextColor(Color.parseColor("#99F6E4")); setPadding(0, 6, 0, 0) }
         userBox.addView(lblConn)
-        topBar.addView(userBox); topBar.addView(AdminUiHelper.makeBtn(act, "خروج", AdminUiHelper.RedAccent).apply { setOnClickListener { onLogout() } }); root.addView(topBar)
+        topBar.addView(userBox)
+        topBar.addView(AdminUiHelper.makeBtn(act, "خروج", AdminUiHelper.RedAccent).apply {
+            setOnClickListener {
+                thread {
+                    try {
+                        val mac = URLEncoder.encode(AdminNetwork.getDeviceMac(act), "UTF-8")
+                        val c = URL("http://$serverIp:8090/api/logout?mac=$mac").openConnection() as HttpURLConnection
+                        c.connectTimeout = 1500; c.readTimeout = 1500; c.responseCode; c.disconnect()
+                    } catch (_: Exception) {}
+                }
+                onLogout()
+            }
+        })
+        root.addView(topBar)
 
         val statsRow = LinearLayout(act).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { setMargins(0, 0, 0, 22) } }
         val (bTotal, tvTotal) = AdminUiHelper.makeStatBox(act, "الإجمالي", AdminUiHelper.DarkTeal)
