@@ -48,12 +48,12 @@ object DashboardActions {
     }
 
     fun loadRooms(
-        act: AppCompatActivity, handler: Handler, serverIp: String, lblConn: TextView,
+        act: AppCompatActivity, handler: Handler, serverIp: String, userTitle: String, lblConn: TextView,
         tvTotal: TextView, tvOn: TextView, tvOff: TextView, spTarget: Spinner,
         roomsContainer: LinearLayout, firstLoad: Boolean, onLoaded: (List<RoomItem>) -> Unit
     ) {
         thread {
-            val list = AdminNetwork.fetchRooms(serverIp)
+            val list = AdminNetwork.fetchRooms(act, serverIp, userTitle)
             handler.post {
                 if (list == null) {
                     lblConn.text = "⚠ السيرفر غير متصل ($serverIp) — جاري إعادة المحاولة..."
