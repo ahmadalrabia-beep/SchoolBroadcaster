@@ -2,10 +2,13 @@ package com.school.broadcaster
 
 import android.Manifest
 import android.app.AlertDialog
+import android.content.Context
 import android.content.pm.PackageManager
 import android.graphics.Color
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Handler
+import android.os.PowerManager
 import android.widget.*
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.app.ActivityCompat
@@ -13,6 +16,10 @@ import androidx.core.content.ContextCompat
 import kotlin.concurrent.thread
 
 object DashboardButtons {
+    private var wakeLock: PowerManager.WakeLock? = null
+    private var wifiLock: WifiManager.WifiLock? = null
+
+    @Suppress("DEPRECATION")
     fun bind(
         act: AppCompatActivity, handler: Handler, serverIp: String,
         fullName: String, roleName: String, lblConn: TextView,
@@ -22,6 +29,17 @@ object DashboardButtons {
         btnEmergency: Button, btnRadio: Button, btnSend: Button,
         getPickedUri: () -> Uri?
     ) {
+        try {
+            if (wakeLock?.isHeld != true) {
+                val pm = act.getSystemService(Context.POWER_SERVICE) as PowerManager
+                wakeLock = pm.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "SchoolAdmin::HeartbeatWake").apply { acquire() }
+            }
+            if (wifiLock?.isHeld != true) {
+                val wm = act.applicationContext.getSystemService(Context.WIFI_SERVICE) as WifiManager
+                wifiLock = wm.createWifiLock(WifiManager.WIFI_MODE_FULL_HIGH_PERF, "SchoolAdmin::HeartbeatWifi").apply { acquire() }
+            }
+        } catch (_: Exception) {}
+
         var roomsList = listOf<RoomItem>()
         val userTitle = "$fullName ($roleName)"
         fun getTarget(): String = if (spTarget.selectedItemPosition <= 0) "all" else roomsList.getOrNull(spTarget.selectedItemPosition - 1)?.id?.toString() ?: "all"
@@ -56,15 +74,15 @@ object DashboardButtons {
             DashboardActions.send(act, handler, serverIp, getTarget(), spMode.selectedItemPosition, txtMsg, txtUrl, getPickedUri(), spVoice.selectedItemPosition, spDur.selectedItemPosition, userTitle, btnSend)
         }
 
-        var first = true
-        handler.post(object : Runnable {
-            override fun run() {
-                if (!act.isFinishing) {
-                    DashboardActions.loadRooms(act, handler, serverIp, userTitle, lblConn, tvTotal, tvOn, tvOff, spTarget, roomsContainer, first) { roomsList = it }
-                    first = false
-                    handler.postDelayed(this, 4000)
-                }
+        thread {
+            var first = true
+            while (!act.isFinishing && !act.isDestroyed) {
+                DashboardActions.loadRooms(act, handler, serverIp, userTitle, lblConn, tvTotal, tvOn, tvOff, spTarget, roomsContainer, first) { roomsList = it }
+                first = false
+                try { Thread.sleep(5000) } catch (_: Exception) { break }
             }
-        })
+            try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
+            try { if (wifiLock?.isHeld == true) wifiLock?.release() } catch (_: Exception) {}
+        }
     }
 }
