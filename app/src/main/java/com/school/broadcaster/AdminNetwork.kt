@@ -1,5 +1,9 @@
 package com.school.broadcaster
 
+import android.annotation.SuppressLint
+import android.content.Context
+import android.os.Build
+import android.provider.Settings
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InputStream
@@ -20,6 +24,30 @@ object AdminNetwork {
             }
         } catch (_: Exception) {}
         return ""
+    }
+
+    @SuppressLint("HardwareIds")
+    fun getDeviceMac(ctx: Context): String {
+        try {
+            for (intf in NetworkInterface.getNetworkInterfaces()) {
+                if (intf.name.equals("wlan0", true) || intf.name.equals("eth0", true)) {
+                    val macBytes = intf.hardwareAddress ?: continue
+                    val sb = StringBuilder()
+                    for (b in macBytes) sb.append(String.format("%02X:", b))
+                    if (sb.isNotEmpty()) sb.deleteCharAt(sb.length - 1)
+                    val macStr = sb.toString()
+                    if (macStr != "02:00:00:00:00:00" && macStr.isNotEmpty()) return macStr
+                }
+            }
+        } catch (_: Exception) {}
+        val aid = Settings.Secure.getString(ctx.contentResolver, Settings.Secure.ANDROID_ID) ?: "000000000000"
+        return aid.uppercase().padEnd(12, '0').take(12).chunked(2).joinToString(":")
+    }
+
+    fun getDeviceModel(): String {
+        val brand = Build.MANUFACTURER ?: ""
+        val model = Build.MODEL ?: "Android"
+        return if (model.startsWith(brand, true)) model else "$brand $model".trim()
     }
 
     fun autoDiscover(onFound: (String) -> Unit) {
@@ -78,10 +106,17 @@ object AdminNetwork {
         } catch (_: Exception) { null } finally { try { conn?.disconnect() } catch (_: Exception) {} }
     }
 
-    fun fetchRooms(ip: String): List<RoomItem>? {
+    fun fetchRooms(ctx: Context, ip: String, userTitle: String = ""): List<RoomItem>? {
         var conn: HttpURLConnection? = null
         return try {
-            conn = URL("http://$ip:8090/api/rooms").openConnection() as HttpURLConnection
+            val q = if (userTitle.isNotEmpty()) {
+                val who = URLEncoder.encode(userTitle, "UTF-8")
+                val mac = URLEncoder.encode(getDeviceMac(ctx), "UTF-8")
+                val dev = URLEncoder.encode(getDeviceModel(), "UTF-8")
+                val type = URLEncoder.encode("📱 تطبيق جوال", "UTF-8")
+                "?who=$who&mac=$mac&dev=$dev&type=$type"
+            } else ""
+            conn = URL("http://$ip:8090/api/rooms$q").openConnection() as HttpURLConnection
             conn.connectTimeout = 3000; conn.readTimeout = 3000
             val arr = JSONArray(conn.inputStream.bufferedReader().use { it.readText() })
             val now = System.currentTimeMillis() / 1000L
