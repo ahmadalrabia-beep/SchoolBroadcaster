@@ -9,56 +9,14 @@ jobs:
         with:
           distribution: 'temurin'
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.10.2'
-      - name: Configure Manifest & Build APK
+      - uses: android-actions/setup-android@v3
+      - name: Build & Rename APK
         run: |
-          mkdir -p app/src/main/res/drawable
-          python3 -c '
-          import zlib, struct
-          w, h = 192, 192
-          raw = b""
-          for y in range(h):
-              row = b"\x00"
-              for x in range(w):
-                  if 40 <= x <= 152 and 48 <= y <= 132:
-                      row += b"\xff\xff\xff\xff"
-                  elif 76 <= x <= 116 and 132 < y <= 152:
-                      row += b"\x0d\x94\x88\xff"
-                  else:
-                      row += b"\x0e\x3a\x40\xff"
-              raw += row
-          def chunk(t, d):
-              return struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d) & 0xffffffff)
-          png = b"\x89PNG\r\n\x1a\n" + chunk(b"IHDR", struct.pack(">IIBBBBB", w, h, 8, 6, 0, 0, 0)) + chunk(b"IDAT", zlib.compress(raw)) + chunk(b"IEND", b"")
-          open("app/src/main/res/drawable/app_icon.png", "wb").write(png)
-          '
-          NS=$(printf '\x68\x74\x74\x70\x3a\x2f\x2f\x73\x63\x68\x65\x6d\x61\x73\x2e\x61\x6e\x64\x72\x6f\x69\x64\x2e\x63\x6f\x6d\x2f\x61\x70\x6b\x2f\x72\x65\x73\x2f\x61\x6e\x64\x72\x6f\x69\x64')
-          cat << EOF > app/src/main/AndroidManifest.xml
-          <?xml version="1.0" encoding="utf-8"?>
-          <manifest xmlns:android="$NS">
-              <uses-permission android:name="android.permission.INTERNET" />
-              <uses-permission android:name="android.permission.CAMERA" />
-              <uses-permission android:name="android.permission.RECORD_AUDIO" />
-              <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" />
-              <uses-permission android:name="android.permission.READ_MEDIA_IMAGES" />
-              <uses-permission android:name="android.permission.READ_MEDIA_VIDEO" />
-              <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
-              <application android:allowBackup="true" android:icon="@drawable/app_icon" android:label="البث المدرسي" android:usesCleartextTraffic="true" android:theme="@style/Theme.AppCompat.Light.NoActionBar">
-                  <activity android:name=".MainActivity" android:exported="true" android:screenOrientation="portrait">
-                      <intent-filter>
-                          <action android:name="android.intent.action.MAIN" />
-                          <category android:name="android.intent.category.LAUNCHER" />
-                      </intent-filter>
-                  </activity>
-                  <activity android:name=".CameraLiveActivity" android:exported="false" android:screenOrientation="portrait" />
-              </application>
-          </manifest>
-          EOF
-          yes | $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --licenses || true
-          gradle assembleDebug --no-daemon
+          gradle wrapper --gradle-version 8.5
+          chmod +x gradlew
+          ./gradlew assembleDebug
+          cp app/build/outputs/apk/debug/app-debug.apk SchoolAdmin.apk
       - uses: actions/upload-artifact@v4
         with:
           name: SchoolAdmin-APK
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: SchoolAdmin.apk
