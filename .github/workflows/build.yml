@@ -12,9 +12,9 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
-      - name: Fix Manifest & Build schoolmobile APK
+      - name: Safe Fix Manifest & Build schoolmobile APK
         run: |
-          python3 -c 'import re; p="app/src/main/AndroidManifest.xml"; ns="".join(map(chr,[104,116,116,112,58,47,47,115,99,104,101,109,97,115,46,97,110,100,114,111,105,100,46,99,111,109,47,97,112,107,47,114,101,115,47,97,110,100,114,111,105,100])); s=open(p).read(); open(p,"w").write(re.sub(r"<manifest[^>]*>", f"<manifest xmlns:android=\"{ns}\">", s))'
+          python3 -c 'import os, re; ns="".join(map(chr,[104,116,116,112,58,47,47,115,99,104,101,109,97,115,46,97,110,100,114,111,105,100,46,99,111,109,47,97,112,107,47,114,101,115,47,97,110,100,114,111,105,100])); [open(os.path.join(r,f),"w").write(re.sub(r"<manifest[^>]*>", f"<manifest xmlns:android=\"{ns}\">", open(os.path.join(r,f)).read())) for r,_,fs in os.walk(".") for f in fs if f=="AndroidManifest.xml"]'
           gradle wrapper --gradle-version 8.5
           chmod +x gradlew
           ./gradlew assembleDebug
