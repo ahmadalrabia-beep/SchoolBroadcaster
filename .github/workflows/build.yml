@@ -1,4 +1,4 @@
-name: Build SchoolAdmin APK
+name: Build schoolmobile APK
 on: [push, workflow_dispatch]
 jobs:
   build:
@@ -12,13 +12,14 @@ jobs:
       - uses: android-actions/setup-android@v3
         with:
           packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
-      - name: Build & Rename APK
+      - name: Fix Manifest & Build schoolmobile APK
         run: |
+          python3 -c 'import re; p="app/src/main/AndroidManifest.xml"; ns="".join(map(chr,[104,116,116,112,58,47,47,115,99,104,101,109,97,115,46,97,110,100,114,111,105,100,46,99,111,109,47,97,112,107,47,114,101,115,47,97,110,100,114,111,105,100])); s=open(p).read(); open(p,"w").write(re.sub(r"<manifest[^>]*>", f"<manifest xmlns:android=\"{ns}\">", s))'
           gradle wrapper --gradle-version 8.5
           chmod +x gradlew
           ./gradlew assembleDebug
-          cp app/build/outputs/apk/debug/app-debug.apk SchoolAdmin.apk
+          cp app/build/outputs/apk/debug/app-debug.apk schoolmobile.apk
       - uses: actions/upload-artifact@v4
         with:
-          name: SchoolAdmin-APK
-          path: SchoolAdmin.apk
+          name: schoolmobile-APK
+          path: schoolmobile.apk
