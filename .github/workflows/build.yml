@@ -33,10 +33,11 @@ jobs:
               <uses-permission android:name="android.permission.READ_MEDIA_AUDIO" />
               <application
                   android:allowBackup="true"
+                  android:icon="@android:drawable/ic_btn_speak_now"
                   android:label="SchoolMobile"
                   android:usesCleartextTraffic="true"
                   android:supportsRtl="true"
-                  android:theme="@android:style/Theme.Material.Light.NoActionBar">
+                  android:theme="@style/Theme.AppCompat.Light.NoActionBar">
                   <activity
                       android:name=".MainActivity"
                       android:exported="true"
